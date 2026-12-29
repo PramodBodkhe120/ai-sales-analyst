@@ -1,0 +1,182 @@
+[
+  {
+    "id": 1,
+    "split": "tune",
+    "question": "How many total sales records are there?",
+    "reference_sql": "SELECT COUNT(*) FROM sales"
+  },
+  {
+    "id": 2,
+    "split": "tune",
+    "question": "What is the total quantity of units sold across all sales?",
+    "reference_sql": "SELECT SUM(quantity) FROM sales"
+  },
+  {
+    "id": 3,
+    "split": "tune",
+    "question": "What is the total revenue across all sales?",
+    "reference_sql": "SELECT ROUND(SUM(quantity * unit_price), 2) FROM sales"
+  },
+  {
+    "id": 4,
+    "split": "tune",
+    "question": "What is the average unit price of all sales?",
+    "reference_sql": "SELECT ROUND(AVG(unit_price), 2) FROM sales"
+  },
+  {
+    "id": 5,
+    "split": "tune",
+    "question": "What is the average quantity per sale?",
+    "reference_sql": "SELECT ROUND(AVG(quantity), 2) FROM sales"
+  },
+  {
+    "id": 6,
+    "split": "tune",
+    "question": "What is the earliest sale date?",
+    "reference_sql": "SELECT MIN(sale_date) FROM sales"
+  },
+  {
+    "id": 7,
+    "split": "tune",
+    "question": "What is the latest sale date?",
+    "reference_sql": "SELECT MAX(sale_date) FROM sales"
+  },
+  {
+    "id": 8,
+    "split": "tune",
+    "question": "How many sales were made in the North region?",
+    "reference_sql": "SELECT COUNT(*) FROM sales WHERE region = 'North'"
+  },
+  {
+    "id": 9,
+    "split": "tune",
+    "question": "What is the total revenue in the East region?",
+    "reference_sql": "SELECT ROUND(SUM(quantity * unit_price), 2) FROM sales WHERE region = 'East'"
+  },
+  {
+    "id": 10,
+    "split": "tune",
+    "question": "What is the total revenue in the Electronics category?",
+    "reference_sql": "SELECT ROUND(SUM(quantity * unit_price), 2) FROM sales WHERE category = 'Electronics'"
+  },
+  {
+    "id": 11,
+    "split": "tune",
+    "question": "How many Laptop units were sold in total?",
+    "reference_sql": "SELECT SUM(quantity) FROM sales WHERE product = 'Laptop'"
+  },
+  {
+    "id": 12,
+    "split": "tune",
+    "question": "What is the total revenue by region, ordered from highest to lowest?",
+    "reference_sql": "SELECT region, ROUND(SUM(quantity * unit_price), 2) AS revenue FROM sales GROUP BY region ORDER BY revenue DESC"
+  },
+  {
+    "id": 13,
+    "split": "tune",
+    "question": "What is the total revenue by category, ordered from highest to lowest?",
+    "reference_sql": "SELECT category, ROUND(SUM(quantity * unit_price), 2) AS revenue FROM sales GROUP BY category ORDER BY revenue DESC"
+  },
+  {
+    "id": 14,
+    "split": "tune",
+    "question": "How many sales records are in each region, ordered by region name?",
+    "reference_sql": "SELECT region, COUNT(*) AS sales_count FROM sales GROUP BY region ORDER BY region"
+  },
+  {
+    "id": 15,
+    "split": "tune",
+    "question": "What are the top 3 products by total revenue?",
+    "reference_sql": "SELECT product, ROUND(SUM(quantity * unit_price), 2) AS revenue FROM sales GROUP BY product ORDER BY revenue DESC LIMIT 3"
+  },
+  {
+    "id": 16,
+    "split": "tune",
+    "question": "Which product sold the most total units?",
+    "reference_sql": "SELECT product, SUM(quantity) AS total_units FROM sales GROUP BY product ORDER BY total_units DESC LIMIT 1"
+  },
+  {
+    "id": 17,
+    "split": "tune",
+    "question": "What is the total revenue in January 2026?",
+    "reference_sql": "SELECT ROUND(SUM(quantity * unit_price), 2) FROM sales WHERE strftime('%Y-%m', sale_date) = '2026-01'"
+  },
+  {
+    "id": 18,
+    "split": "tune",
+    "question": "How many distinct products are in the sales table?",
+    "reference_sql": "SELECT COUNT(DISTINCT product) FROM sales"
+  },
+  {
+    "id": 19,
+    "split": "tune",
+    "question": "How many sales have a quantity greater than 10?",
+    "reference_sql": "SELECT COUNT(*) FROM sales WHERE quantity > 10"
+  },
+  {
+    "id": 20,
+    "split": "tune",
+    "question": "What is the highest single-sale revenue?",
+    "reference_sql": "SELECT ROUND(MAX(quantity * unit_price), 2) FROM sales"
+  },
+  {
+    "id": 21,
+    "split": "test",
+    "question": "What is the total revenue in the West region for the Office category?",
+    "reference_sql": "SELECT ROUND(SUM(quantity * unit_price), 2) FROM sales WHERE region = 'West' AND category = 'Office'"
+  },
+  {
+    "id": 22,
+    "split": "test",
+    "question": "Which region has the lowest total revenue?",
+    "reference_sql": "SELECT region, ROUND(SUM(quantity * unit_price), 2) AS revenue FROM sales GROUP BY region ORDER BY revenue ASC LIMIT 1"
+  },
+  {
+    "id": 23,
+    "split": "test",
+    "question": "What is the total quantity sold for each category, ordered from highest to lowest?",
+    "reference_sql": "SELECT category, SUM(quantity) AS total_units FROM sales GROUP BY category ORDER BY total_units DESC"
+  },
+  {
+    "id": 24,
+    "split": "test",
+    "question": "How many sales were made in March 2026?",
+    "reference_sql": "SELECT COUNT(*) FROM sales WHERE strftime('%Y-%m', sale_date) = '2026-03'"
+  },
+  {
+    "id": 25,
+    "split": "test",
+    "question": "What is the total revenue for Smartphone sales in the South region?",
+    "reference_sql": "SELECT ROUND(SUM(quantity * unit_price), 2) FROM sales WHERE product = 'Smartphone' AND region = 'South'"
+  },
+  {
+    "id": 26,
+    "split": "test",
+    "question": "What is the total revenue by month in 2026, ordered by month?",
+    "reference_sql": "SELECT strftime('%Y-%m', sale_date) AS month, ROUND(SUM(quantity * unit_price), 2) AS revenue FROM sales WHERE strftime('%Y', sale_date) = '2026' GROUP BY month ORDER BY month"
+  },
+  {
+    "id": 27,
+    "split": "test",
+    "question": "Which 5 products had the highest total units sold?",
+    "reference_sql": "SELECT product, SUM(quantity) AS total_units FROM sales GROUP BY product ORDER BY total_units DESC LIMIT 5"
+  },
+  {
+    "id": 28,
+    "split": "test",
+    "question": "What is the average revenue per sale in the Accessories category?",
+    "reference_sql": "SELECT ROUND(AVG(quantity * unit_price), 2) FROM sales WHERE category = 'Accessories'"
+  },
+  {
+    "id": 29,
+    "split": "test",
+    "question": "Which month had the highest total revenue in 2026?",
+    "reference_sql": "SELECT strftime('%Y-%m', sale_date) AS month, ROUND(SUM(quantity * unit_price), 2) AS revenue FROM sales WHERE strftime('%Y', sale_date) = '2026' GROUP BY month ORDER BY revenue DESC LIMIT 1"
+  },
+  {
+    "id": 30,
+    "split": "test",
+    "question": "How many Desk Lamp sales happened in the first half of 2026?",
+    "reference_sql": "SELECT COUNT(*) FROM sales WHERE product = 'Desk Lamp' AND sale_date BETWEEN '2026-01-01' AND '2026-06-30'"
+  }
+]
