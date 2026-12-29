@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
@@ -60,3 +60,23 @@ class HistoryRead(BaseModel):
     error: str | None
     response_time_ms: int
     created_at: str
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("question")
+    @classmethod
+    def strip_non_empty(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("must not be empty or whitespace")
+        return stripped
+
+
+class AskResponse(BaseModel):
+    answer: str
+    sql: str
+    columns: list[str]
+    rows: list[list[Any]]
+    response_time_ms: int

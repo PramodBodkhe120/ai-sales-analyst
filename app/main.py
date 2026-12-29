@@ -1,12 +1,17 @@
+import json
+import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import OllamaError, OllamaTimeoutError, generate_answer, generate_sql
 from app.database import get_db, init_db
 from app.models import QueryHistory, Sale
-from app.schemas import HistoryRead, SaleCreate, SaleRead, SaleUpdate
+from app.schemas import AskRequest, AskResponse, HistoryRead, SaleCreate, SaleRead, SaleUpdate
+from app.sql_safety import SQLTimeoutError, UnsafeSQLError, execute_safe_sql
 
 
 @asynccontextmanager
@@ -16,6 +21,39 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="AI Sales Analyst", lifespan=lifespan)
+
+
+def _save_history(
+    db: Session,
+    *,
+    question: str,
+    generated_sql: str | None,
+    result_json: str | None,
+    answer: str | None,
+    status_value: str,
+    error: str | None,
+    response_time_ms: int,
+) -> None:
+    db.add(
+        QueryHistory(
+            question=question,
+            generated_sql=generated_sql,
+            result_json=result_json,
+            answer=answer,
+            status=status_value,
+            error=error,
+            response_time_ms=response_time_ms,
+        )
+    )
+    db.commit()
+
+
+def _session_db_path(db: Session) -> Path | None:
+    bind = db.get_bind()
+    database = getattr(getattr(bind, "url", None), "database", None)
+    if database and database != ":memory:":
+        return Path(database)
+    return None
 
 
 @app.get("/health")
@@ -87,6 +125,124 @@ def delete_sale(sale_id: int, db: Session = Depends(get_db)) -> Response:
     db.delete(sale)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/ai/ask", response_model=AskResponse)
+def ask_ai(payload: AskRequest, db: Session = Depends(get_db)) -> AskResponse:
+    start = time.perf_counter()
+    generated_sql: str | None = None
+    result_json: str | None = None
+
+    try:
+        generated_sql = generate_sql(payload.question)
+    except OllamaTimeoutError as exc:
+        elapsed_ms = int((time.perf_counter() - start) * 1000)
+        _save_history(
+            db,
+            question=payload.question,
+            generated_sql=None,
+            result_json=None,
+            answer=None,
+            status_value="error",
+            error=str(exc),
+            response_time_ms=elapsed_ms,
+        )
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
+    except OllamaError as exc:
+        elapsed_ms = int((time.perf_counter() - start) * 1000)
+        _save_history(
+            db,
+            question=payload.question,
+            generated_sql=None,
+            result_json=None,
+            answer=None,
+            status_value="error",
+            error=str(exc),
+            response_time_ms=elapsed_ms,
+        )
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    try:
+        query_result = execute_safe_sql(generated_sql, db_path=_session_db_path(db))
+    except SQLTimeoutError as exc:
+        elapsed_ms = int((time.perf_counter() - start) * 1000)
+        _save_history(
+            db,
+            question=payload.question,
+            generated_sql=generated_sql,
+            result_json=None,
+            answer=None,
+            status_value="error",
+            error=str(exc),
+            response_time_ms=elapsed_ms,
+        )
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
+    except UnsafeSQLError as exc:
+        elapsed_ms = int((time.perf_counter() - start) * 1000)
+        _save_history(
+            db,
+            question=payload.question,
+            generated_sql=generated_sql,
+            result_json=None,
+            answer=None,
+            status_value="error",
+            error=str(exc),
+            response_time_ms=elapsed_ms,
+        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    result_json = json.dumps(
+        {"columns": query_result.columns, "rows": query_result.rows},
+        ensure_ascii=False,
+    )
+
+    try:
+        answer = generate_answer(payload.question, query_result.columns, query_result.rows)
+    except OllamaTimeoutError as exc:
+        elapsed_ms = int((time.perf_counter() - start) * 1000)
+        _save_history(
+            db,
+            question=payload.question,
+            generated_sql=query_result.sql,
+            result_json=result_json,
+            answer=None,
+            status_value="error",
+            error=str(exc),
+            response_time_ms=elapsed_ms,
+        )
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
+    except OllamaError as exc:
+        elapsed_ms = int((time.perf_counter() - start) * 1000)
+        _save_history(
+            db,
+            question=payload.question,
+            generated_sql=query_result.sql,
+            result_json=result_json,
+            answer=None,
+            status_value="error",
+            error=str(exc),
+            response_time_ms=elapsed_ms,
+        )
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    elapsed_ms = int((time.perf_counter() - start) * 1000)
+    _save_history(
+        db,
+        question=payload.question,
+        generated_sql=query_result.sql,
+        result_json=result_json,
+        answer=answer,
+        status_value="success",
+        error=None,
+        response_time_ms=elapsed_ms,
+    )
+    return AskResponse(
+        answer=answer,
+        sql=query_result.sql,
+        columns=query_result.columns,
+        rows=query_result.rows,
+        response_time_ms=elapsed_ms,
+    )
 
 
 @app.get("/history", response_model=list[HistoryRead])
